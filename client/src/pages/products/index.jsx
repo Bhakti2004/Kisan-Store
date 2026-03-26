@@ -40,15 +40,43 @@ function Product() {
   
 
   useEffect(() => {
+    // Restore last manually selected location (so it doesn't reset to default)
+    // Format stored: JSON.stringify([lng, lat])
+    let restoredLocation = null;
+    try {
+      const stored = localStorage.getItem("userLocation");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length === 2) {
+          restoredLocation = parsed;
+          dispatch(setUserLocation(parsed));
+        }
+      }
+    } catch (e) {
+      // ignore storage parse errors
+    }
+
     const getLocInfo = async () => {
       try {
         const userCoordinates = await getCurrentLocation();
         dispatch(setUserLocation(userCoordinates));
-      }
-      catch (err) {
+        localStorage.setItem("userLocation", JSON.stringify(userCoordinates));
+      } catch (err) {
+        // If browser geolocation is denied, DO NOT override a previously
+        // selected/stored location. Only fall back when we truly have none.
         dispatch(removeAllProductfromCart());
+        const alreadyHaveLocation =
+          (Array.isArray(restoredLocation) && restoredLocation.length === 2) ||
+          (Array.isArray(userLocation) && userLocation.length === 2);
+
+        if (!alreadyHaveLocation) {
+          const fallback = [78.96, 20.59]; // [lng, lat]
+          dispatch(setUserLocation(fallback));
+          localStorage.setItem("userLocation", JSON.stringify(fallback));
+        }
       }
-    }
+    };
+
     getLocInfo();
   }, []);
 
@@ -167,7 +195,9 @@ function Product() {
             </div>
             <button className="absolute bg-red-900 px-3 py-1.5 font-medium text-sm rounded-sm left-0 bottom-0 z-[999] m-2 cursor-pointer text-white" onClick={() => {
               setShowMap(false);
-              dispatch(setUserLocation([selectedLongitude, selectedLatitute]));
+              const next = [selectedLongitude, selectedLatitute];
+              dispatch(setUserLocation(next));
+              localStorage.setItem("userLocation", JSON.stringify(next));
             }}>Select Location</button>
             <LeafletMap showSearchBox={true} latitude={selectedLatitute} longitude={selectedLongitude} width="w-full" height="h-full" setLatitude={setSelectedLatitute} setLongitude={setSelectedLongitude} />
           </div>
